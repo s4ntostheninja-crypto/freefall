@@ -41,7 +41,8 @@ private func reportState(logDir: URL) -> (AppState, CapturePasteboard) {
     try "task 1 done: Paid Dana 420 dollars on the bank page\nImportError: python-socks is required\n"
         .write(to: s.brain.logURL, atomically: true, encoding: .utf8)
     BrainLogs.rotate(s.brain.logURL)  // what a restart does
-    try "brain listening on ws://127.0.0.1:8765\n".write(to: s.brain.logURL, atomically: true, encoding: .utf8)
+    try "brain listening on ws://127.0.0.1:8765\ntask 2 stopped: Task stopped: secret screen summary\n"
+        .write(to: s.brain.logURL, atomically: true, encoding: .utf8)
     s.tasks = [TaskRecord(id: "a", title: "pay Dana 420 dollars", state: "done", started: Date(timeIntervalSinceNow: -3),
                           ended: Date(), mode: "background")]
     s.answer = "Model call failed (openai:gpt-6-luna): key sk-proj-reportsecret1234567890 refused"
@@ -52,9 +53,11 @@ private func reportState(logDir: URL) -> (AppState, CapturePasteboard) {
     #expect(s.answerNote == "Report copied")
     #expect(text.contains("Model: OpenAI / gpt-6-luna, key: saved"))
     #expect(text.contains("Last task: done, background mode, 0 steps"))
-    #expect(text.contains("--- brain.log: 1 lines kept, 0 left out ---"))
+    #expect(text.contains("--- brain.log: 2 lines kept, 0 left out ---"))
     #expect(text.contains("--- brain.1.log: 2 lines kept, 0 left out ---"))
     #expect(text.contains("ImportError: python-socks is required"))
+    #expect(text.contains("task 2 stopped: Task stopped"))
+    #expect(!text.contains("secret screen summary"))
     #expect(text.contains("Last problem: Model call failed (openai:gpt-6-luna): key [redacted] refused"))
     #expect(!text.contains("sk-proj-reportsecret"))
     #expect(!text.contains("Dana"), "neither the request nor the model's summary")

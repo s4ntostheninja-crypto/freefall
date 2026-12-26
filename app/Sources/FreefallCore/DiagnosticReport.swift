@@ -144,9 +144,17 @@ public enum DiagnosticReport {
         // ("Task stopped: <summary>", an error's echoed body) can carry model
         // or instruction text. A colon inside a word (a model spec such as
         // openai:gpt-6-luna) is not a separator.
-        if let m = line.firstMatch(of: #/^task (\S+) (\w+)(?:: (.*))?$/#) {
-            let head = "task \(m.1) \(m.2)"
-            guard m.2 != "done", let message = m.3.map(String.init) else { return head }
+        if line.range(of: #"^task (\S+) (\w+)(?:: (.*))?$"#, options: .regularExpression) != nil {
+            let task = line.dropFirst("task ".count)
+            guard let taskIDEnd = task.firstIndex(of: " ") else { return nil }
+            let taskID = task[..<taskIDEnd]
+            let statusAndMessage = task[task.index(after: taskIDEnd)...]
+            let messageStart = statusAndMessage.range(of: ": ")
+            let status = messageStart.map { String(statusAndMessage[..<$0.lowerBound]) }
+                ?? String(statusAndMessage)
+            let head = "task \(taskID) \(status)"
+            guard status != "done", let messageStart else { return head }
+            let message = String(statusAndMessage[messageStart.upperBound...])
             let first = message.range(of: ": ").map { String(message[..<$0.lowerBound]) } ?? message
             let kept = first.trimmingCharacters(in: .whitespaces)
             return kept.isEmpty ? head : "\(head): \(kept)"
@@ -154,7 +162,8 @@ public enum DiagnosticReport {
         let prefixes = ["brain listening", "freefall ", "provider ", "push to talk:", "refused ", "Could not ",
                         "WARNING", "ERROR", "error:", "warning:"]
         if prefixes.contains(where: { line.hasPrefix($0) }) { return line }
-        if line.firstMatch(of: #/^[A-Za-z_][\w.]*(Error|Exception|Warning|Exit|Interrupt)\b/#) != nil { return line }
+        if line.range(of: #"^[A-Za-z_][\w.]*(Error|Exception|Warning|Exit|Interrupt)\b"#,
+                      options: .regularExpression) != nil { return line }
         return nil
     }
 
