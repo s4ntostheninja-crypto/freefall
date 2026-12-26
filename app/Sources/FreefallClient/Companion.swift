@@ -77,7 +77,7 @@ public final class CoreAudioInputs: AudioInputListing {
 
 // MARK: - Launch at login
 
-/// The login item switch. The app uses SMAppService.mainApp; tests use a fake.
+/// The login item switch. On macOS 13+, the app uses SMAppService.mainApp; tests use a fake.
 public protocol LoginItemService: AnyObject {
     var state: LoginItemState { get }
     func register() throws
@@ -89,6 +89,7 @@ public enum LoginItemState: Equatable { case off, on, needsApproval, unavailable
 public final class MainAppLoginItem: LoginItemService {
     public init() {}
     public var state: LoginItemState {
+        guard #available(macOS 13.0, *) else { return .unavailable }
         switch SMAppService.mainApp.status {
         case .enabled: return .on
         case .requiresApproval: return .needsApproval
@@ -97,9 +98,17 @@ public final class MainAppLoginItem: LoginItemService {
         @unknown default: return .off
         }
     }
-    public func register() throws { try SMAppService.mainApp.register() }
-    public func unregister() throws { try SMAppService.mainApp.unregister() }
+    public func register() throws {
+        guard #available(macOS 13.0, *) else { throw LoginItemError.unsupported }
+        try SMAppService.mainApp.register()
+    }
+    public func unregister() throws {
+        guard #available(macOS 13.0, *) else { throw LoginItemError.unsupported }
+        try SMAppService.mainApp.unregister()
+    }
 }
+
+private enum LoginItemError: Error { case unsupported }
 
 /// Launch at login, off by default: nothing is registered until the user
 /// turns the Settings toggle on. The service is the source of truth.
@@ -109,6 +118,7 @@ public final class LaunchAtLogin {
 
     public init(service: LoginItemService = MainAppLoginItem()) { self.service = service }
 
+    public var available: Bool { service.state != .unavailable }
     public var isOn: Bool { service.state == .on || service.state == .needsApproval }
 
     /// One plain line for Settings, or nil when there is nothing to say.
@@ -116,7 +126,9 @@ public final class LaunchAtLogin {
         if let lastError { return lastError }
         switch service.state {
         case .needsApproval: return "Approve Freefall in System Settings > General > Login Items."
-        case .unavailable: return "Available once Freefall runs as an app from its bundle."
+        case .unavailable:
+            if #available(macOS 13.0, *) { return "Available once Freefall runs as an app from its bundle." }
+            return "Automatic launch at login requires macOS 13 or later."
         default: return nil
         }
     }

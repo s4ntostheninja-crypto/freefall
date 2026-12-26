@@ -1756,7 +1756,7 @@ enum WindowServerProcess {
 enum DockProcess {
     static let executable = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var cached: pid_t?
+    private static var cached: pid_t?
 
     /// This login session's Dock (another user's Dock under fast user
     /// switching is not ours). nil when it cannot be found: then the Dock's

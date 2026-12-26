@@ -1885,5 +1885,5 @@ public final class ClientSession {
         }
     }
 
-    nonisolated(unsafe) static weak var current: ClientSession?
+    static weak var current: ClientSession?
 }

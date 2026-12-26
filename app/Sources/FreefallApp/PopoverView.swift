@@ -52,7 +52,6 @@ struct PopoverView: View {
                     activity.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { activityHeight = $0 }
                 }
                 .frame(idealHeight: activityHeight, maxHeight: activityHeight)
-                .scrollBounceBehavior(.basedOnSize)
             } else {
                 activity
             }

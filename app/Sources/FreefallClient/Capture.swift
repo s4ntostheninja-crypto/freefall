@@ -621,7 +621,12 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Replaceable in tests.
     lazy var snapshot: (SCStreamConfiguration, @escaping (CVPixelBuffer?) -> Void) -> Void = { [weak self] cfg, done in
         guard let filter = self?.snapshotFilter else { return done(nil) }
+        #if compiler(>=5.9)
+        guard #available(macOS 14.0, *) else { return done(nil) }
         SCScreenshotManager.captureSampleBuffer(contentFilter: filter, configuration: cfg) { sb, _ in done(sb?.imageBuffer) }
+        #else
+        done(nil)
+        #endif
     }
 
     /// ScreenCaptureKit can stop calling back on a quiet display (a still

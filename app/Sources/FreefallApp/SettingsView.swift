@@ -31,19 +31,36 @@ struct SettingsView: View {
     @ViewState var removeNotesApp: String?
 
     var body: some View {
-        NavigationSplitView {
-            List(Pane.allCases, selection: $pane) { p in
-                Label {
-                    Text(p.rawValue).font(T.body)
-                } icon: {
-                    Image(systemName: p.icon.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 20, height: 20)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(p.icon.1.opacity(0.85)))
+        HStack(spacing: 0) {
+            VStack(spacing: 4) {
+                ForEach(Pane.allCases) { p in
+                    Button {
+                        pane = p
+                    } label: {
+                        HStack {
+                            Label {
+                                Text(p.rawValue).font(T.body)
+                            } icon: {
+                                Image(systemName: p.icon.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
+                                    .frame(width: 20, height: 20)
+                                    .background(RoundedRectangle(cornerRadius: 5).fill(p.icon.1.opacity(0.85)))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(pane == p ? P.canopy.opacity(0.14) : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(pane == p ? .isSelected : [])
                 }
-                .tag(p)
+                Spacer(minLength: 0)
             }
-            .navigationSplitViewColumnWidth(170)
-        } detail: {
+            .padding(8)
+            .frame(width: 170)
+            Divider()
             Group {
                 switch pane ?? .general {
                 case .general: general
@@ -55,13 +72,13 @@ struct SettingsView: View {
                 case .about: about
                 }
             }
-            .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
                 Text((pane ?? .general).rawValue).font(T.title).foregroundStyle(P.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 14)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .tint(P.canopy)
         .frame(width: 700, height: 520)
@@ -70,7 +87,7 @@ struct SettingsView: View {
     var general: some View {
         Form {
             Section(header: FormHeader("Behaviour")) {
-                LabeledContent("Input mode") {
+                SettingsRow("Input mode") {
                     ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent).frame(width: 320)
                 }
                 VStack(alignment: .leading, spacing: 2) {
@@ -113,7 +130,7 @@ struct SettingsView: View {
             safetySection
             brainSection
             Section(header: FormHeader("Setup")) {
-                LabeledContent("Onboarding") {
+                SettingsRow("Onboarding") {
                     Button("Run onboarding again") { state.runOnboarding() }
                         .accessibilityHint("Opens the first-run setup from the start. Your settings and consent stay.")
                 }
@@ -141,7 +158,7 @@ struct SettingsView: View {
                     Text("Drive uses your real mouse and keyboard. Press Esc twice to stop.").font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            LabeledContent("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
+            SettingsRow("Stop") { Text("Esc twice, always on").foregroundStyle(P.ink2) }
             VStack(alignment: .leading, spacing: 4) {
                 Picker("Pointer tolerance", selection: $state.pointerTolerance) {
                     ForEach(PointerTolerance.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -154,7 +171,7 @@ struct SettingsView: View {
 
     var brainSection: some View {
         Section(header: FormHeader("Brain")) {
-            LabeledContent("Brain") {
+            SettingsRow("Brain") {
                 HStack(spacing: 8) {
                     statusDot
                     TextField("", text: $state.brainURL).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 230)
@@ -184,7 +201,7 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            LabeledContent("Provider and model") {
+            SettingsRow("Provider and model") {
                 HStack {
                     Picker("", selection: Binding(get: { state.provider }, set: { name in
                         state.provider = name
@@ -227,11 +244,11 @@ struct SettingsView: View {
                 Picker("Key", selection: $keyAccount) {
                     ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
                 }
-                .onChange(of: keyAccount) { _, _ in
+                .onChange(of: keyAccount) { _ in
                     keyDraft = KeychainDraft()
                 }
                 if KeychainStore.has(account: keyAccount) && !keyDraft.replacing {
-                    LabeledContent("Saved in Keychain") {
+                    SettingsRow("Saved in Keychain") {
                         Button("Replace") { keyDraft.beginReplacement() }
                     }
                 } else {
@@ -324,7 +341,7 @@ struct SettingsView: View {
     }
 
     func permissionRow(_ name: String, _ ok: Bool, button: String = "Open", action: @escaping () -> Void) -> some View {
-        LabeledContent(name) {
+        SettingsRow(name) {
             HStack {
                 Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? P.landed : P.ink3)
                 Button(button, action: action)
@@ -335,27 +352,27 @@ struct SettingsView: View {
     var shortcuts: some View {
         Form {
             Section(header: FormHeader("Keys")) {
-                LabeledContent("Push to talk (hold)") {
+                SettingsRow("Push to talk (hold)") {
                     ShortcutRecorder(current: state.companion.talk, others: [state.companion.stop, state.companion.open],
                                      clearable: false) { s in
                         if let s { state.companion.talk = s }
                     }
                 }
-                LabeledContent("Open the command box") {
+                SettingsRow("Open the command box") {
                     ShortcutRecorder(current: state.companion.open, others: [state.companion.talk, state.companion.stop],
                                      clearable: true) { s in
                         state.companion.open = s
                     }
                 }
                 if let note = state.openShortcutNote { Text(note).font(T.callout).foregroundStyle(P.cutaway) }
-                LabeledContent("Stop everything") { Keycap(text: "Esc Esc") }
-                LabeledContent("Also stop with") {
+                SettingsRow("Stop everything") { Keycap(text: "Esc Esc") }
+                SettingsRow("Also stop with") {
                     ShortcutRecorder(current: state.companion.stop, others: [state.companion.talk, state.companion.open],
                                      clearable: true) { s in
                         state.companion.stop = s
                     }
                 }
-                LabeledContent("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
+                SettingsRow("Confirm / cancel") { HStack { Keycap(text: "Return"); Keycap(text: "Esc") } }
                 if let note = state.shortcutNote { Text(note).font(T.callout).foregroundStyle(P.cutaway) }
                 Text("Esc twice always stops everything and cannot be changed. Shortcuts macOS already uses (Spotlight, screenshots, app switching and others) are refused.")
                     .font(T.callout).foregroundStyle(P.ink2)
@@ -379,7 +396,7 @@ struct SettingsView: View {
                         Text("Not connected (system default)").tag(uid)
                     }
                 }
-                LabeledContent("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
+                SettingsRow("Format") { Text("24 kHz mono, 40 ms chunks").font(T.mono).foregroundStyle(P.ink2) }
                 Text("The microphone opens while you hold the talk keys, and stays open while Live is on. A chosen microphone that is unplugged falls back to the system default.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
@@ -426,7 +443,7 @@ struct SettingsView: View {
                 Text("OpenAI (cloud)").tag(SpeechSettings.Engine.openai)
             }
             .disabled(!state.voiceOn)
-            .onChange(of: state.voiceEngine) { _, _ in state.voiceName = "" }
+            .onChange(of: state.voiceEngine) { _ in state.voiceName = "" }
             Picker("Voice", selection: $state.voiceName) {
                 Text("Default").tag("")
                 if state.voiceEngine == .system {
@@ -445,7 +462,7 @@ struct SettingsView: View {
                 Text("Fast").font(T.caption).foregroundStyle(P.ink3)
             }
             .disabled(!state.voiceOn)
-            LabeledContent("Test") {
+            SettingsRow("Test") {
                 Button("Play a test reply") { state.playTestReply() }
                     .accessibilityHint("Speaks one sample line in the chosen voice. No microphone needed.")
             }
@@ -469,6 +486,7 @@ struct SettingsView: View {
                 launchAtLogin = state.loginItem.isOn
                 launchNote = state.loginItem.note
             }))
+            .disabled(!state.loginItem.available)
             if let launchNote { Text(launchNote).font(T.callout).foregroundStyle(P.ink2) }
             Toggle(isOn: $state.updateDaily) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -499,10 +517,10 @@ struct SettingsView: View {
                 Text("Nothing remembered yet.").font(T.callout).foregroundStyle(P.ink3)
             } else {
                 ForEach(memoryContents.preferences) { e in
-                    LabeledContent("Preference") { Text(e.text).font(T.callout).lineLimit(2).textSelection(.enabled) }
+                    SettingsRow("Preference") { Text(e.text).font(T.callout).lineLimit(2).textSelection(.enabled) }
                 }
                 ForEach(memoryContents.tasks) { e in
-                    LabeledContent("Task") { Text(e.text).font(T.callout).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }
+                    SettingsRow("Task") { Text(e.text).font(T.callout).lineLimit(1).truncationMode(.middle).textSelection(.enabled) }
                 }
             }
             Button("Clear memory") {
@@ -526,13 +544,34 @@ struct SettingsView: View {
                     .font(T.callout).foregroundStyle(P.ink3)
             }
             ForEach(appNotes.answer.appNames, id: \.self) { app in
-                LabeledContent(app) {
+                SettingsRow(app) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             // Keyed by position, never by the text: two equal notes
                             // would make SwiftUI log a fault that quotes them.
                             ForEach(Array((appNotes.answer.apps[app] ?? []).enumerated()), id: \.offset) { _, line in
                                 Text(line).font(T.callout).lineLimit(2).textSelection(.enabled)
+                            }
+                        }
+
+                        private struct SettingsRow<Content: View>: View {
+                            let title: String
+                            let content: Content
+
+                            init(_ title: String, @ViewBuilder content: () -> Content) {
+                                self.title = title
+                                self.content = content()
+                            }
+
+                            var body: some View {
+                                HStack(spacing: 12) {
+                                    Text(title)
+                                        .frame(width: 155, alignment: .leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    content
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                         Button("Remove") { removeNotesApp = app }
