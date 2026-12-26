@@ -540,9 +540,11 @@ def stage(app: Path, cache: Path, root: Path = ROOT) -> Path:
         if out.returncode != 0:
             raise SystemExit(f"error: pip could not {what}:\n{out.stdout[-2000:]}{out.stderr[-4000:]}")
 
+    build_report_path = None
     if ARCH == "x86_64":
         parsed = parse_lock(LOCK.read_text(encoding="utf-8"))
         build_lock = work / "build-requirements.txt"
+        build_report_path = work / "build-report.json"
         with build_lock.open("w", encoding="utf-8") as f:
             for name in ("cffi", "maturin", "pycparser", "setuptools"):
                 version, hashes = parsed[name]
@@ -552,7 +554,17 @@ def stage(app: Path, cache: Path, root: Path = ROOT) -> Path:
                     f.write(f"    --hash=sha256:{digest}{continuation}\n")
         pip(
             common
-            + ["--require-hashes", "--only-binary", ":all:", "--index-url", INDEX_URL, "-r", str(build_lock)],
+            + [
+                "--require-hashes",
+                "--only-binary",
+                ":all:",
+                "--index-url",
+                INDEX_URL,
+                "--report",
+                str(build_report_path),
+                "-r",
+                str(build_lock),
+            ],
             "install the pinned cryptography build tools",
         )
         binary_policy = ["--no-binary", "cryptography", "--no-build-isolation"]
@@ -572,9 +584,15 @@ def stage(app: Path, cache: Path, root: Path = ROOT) -> Path:
         ],
         "install the locked dependencies",
     )
-    rows = [
-        r for r in check_report(json.loads(report_path.read_text(encoding="utf-8")), pins) if r["name"] in runtime_pins
-    ]
+    rows = []
+    if build_report_path:
+        rows.extend(
+            r
+            for r in check_report(json.loads(build_report_path.read_text(encoding="utf-8")), pins)
+            if r["name"] in runtime_pins
+        )
+    rows.extend(r for r in check_report(json.loads(report_path.read_text(encoding="utf-8")), pins) if r["name"] in runtime_pins)
+    rows.sort(key=lambda row: row["name"])
     pip(common + ["--no-build-isolation", "--no-index", str(project)], "install the brain")
     pip(["-I", "-m", "pip", "check"], "confirm every dependency is installed")
     log(f"brain installed with {len(rows)} hash-locked dependencies")
