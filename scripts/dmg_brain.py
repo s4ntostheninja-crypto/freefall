@@ -16,10 +16,8 @@ and tested on its own:
 
 The runtime is a relocatable CPython from python-build-standalone, pinned by
 exact release, version and SHA-256 below. The brain's dependencies are the
-exact pins in pyproject.toml, installed from scripts/brain-lock.txt with
---require-hashes --no-deps from PyPI only; staging fails if the lock and the
-pins differ. Nothing here uploads anything; notarization runs only from
-build_dmg.sh and only when its credentials are set.
+exact pins in pyproject.toml, installed from an architecture-specific hash
+lock with --require-hashes --no-deps from PyPI only.
 """
 
 from __future__ import annotations
@@ -40,20 +38,35 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # ---------------------------------------------------------------- the pin
-# Bump deliberately: change all four together (the release's SHA256SUMS has
-# the checksum), then rebuild and run scripts/check_dmg.sh.
-RUNTIME = {
-    "python": "3.13.18",
-    "release": "20261124",
-    "asset": "cpython-3.13.18+20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
-    "sha256": "296f0903cccda15a5c9d3d8393cd2204718aeffd9b095a00f812d75c7b1c0967",
+# Bump deliberately: change all fields together, then rebuild and run
+# scripts/check_dmg.sh.
+RUNTIMES = {
+    "arm64": {
+        "python": "3.13.18",
+        "release": "20261124",
+        "asset": "cpython-3.13.18+20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
+        "sha256": "296f0903cccda15a5c9d3d8393cd2204718aeffd9b095a00f812d75c7b1c0967",
+    },
+    "x86_64": {
+        "python": "3.13.18",
+        "release": "20261124",
+        "asset": "cpython-3.13.18+20261124-x86_64-apple-darwin-install_only_stripped.tar.gz",
+        "sha256": "bb16e167ec9e38368118ce3e43ba2c7852fea2cdba16e1852555a8997747f78a",
+    },
 }
+ARCH = os.environ.get("FREEFALL_DMG_ARCH", "arm64")
+if ARCH not in RUNTIMES:
+    raise SystemExit(f"error: unsupported FREEFALL_DMG_ARCH {ARCH!r}; use arm64 or x86_64")
+RUNTIME = RUNTIMES[ARCH]
 RUNTIME_URL = (
     "https://github.com/astral-sh/python-build-standalone/releases/download/"
     f"{RUNTIME['release']}/{RUNTIME['asset'].replace('+', '%2B')}"
 )
 
-LOCK = ROOT / "scripts" / "brain-lock.txt"  # every wheel the brain installs, by SHA-256
+LOCK = ROOT / "scripts" / ("brain-lock.txt" if ARCH == "arm64" else "brain-lock-macos-intel.txt")
+# The pinned cryptography release has no Intel Mac wheel; its source build uses
+# this pinned PEP 517 backend and the OpenSSL 3 provided by the Intel runner.
+BUILD_PINS = {"maturin": "1.14.1"} if ARCH == "x86_64" else {}
 # The Windows MSI's brain (clients/windows/packaging/build-msi.ps1): base
 # dependencies only, for the python.org embeddable Python's minor version.
 WINDOWS_LOCK = ROOT / "scripts" / "brain-lock-windows.txt"
@@ -76,9 +89,9 @@ PRUNE_STDLIB = [
     f"config-{PY_MINOR}-darwin",
 ]
 PRUNE_TOP = ["include", "share"]
-PRUNE_BIN = re.compile(r"^(idle3.*|pydoc3.*|pip3?.*|2to3.*|python3.*-config)$")
+PRUNE_BIN = re.compile(r"^(idle3.*|pydoc3.*|pip3?.*|2to3.*|python3.*-config|maturin)$")
 PRUNE_LIB = re.compile(r"^(lib)?(tcl|tk|itcl|thread|Tix|tdbc)\d.*|^pkgconfig$")
-PRUNE_SITE = ["pip", "setuptools", "_distutils_hack", "distutils-precedence.pth"]
+PRUNE_SITE = ["pip", "setuptools", "_distutils_hack", "distutils-precedence.pth", "maturin"]
 
 
 def log(msg: str) -> None:
@@ -313,7 +326,13 @@ def check_lock(
 # Each hash lock: file, uv's --python-platform, sys.platform for the markers,
 # the extras it ships, and the Python minor version it installs into.
 TARGETS = {
-    "macos": (LOCK, "aarch64-apple-darwin", "darwin", BRAIN_EXTRAS, PY_MINOR),
+    "macos": (
+        LOCK,
+        "aarch64-apple-darwin" if ARCH == "arm64" else "x86_64-apple-darwin",
+        "darwin",
+        BRAIN_EXTRAS,
+        PY_MINOR,
+    ),
     "windows": (WINDOWS_LOCK, "x86_64-pc-windows-msvc", "win32", (), WINDOWS_PY_MINOR),
 }
 
@@ -322,8 +341,10 @@ def target_pins(target: str, root: Path = ROOT) -> dict[str, str]:
     """Runtime and build-backend pins for one TARGETS entry."""
     _, _, platform, extras, minor = TARGETS[target]
     pyproject = root / "pyproject.toml"
-    return pinned(pyproject, platform=platform, extras=extras, py_minor=minor) | pinned(
-        pyproject, build=True, platform=platform, extras=extras, py_minor=minor
+    return (
+        pinned(pyproject, platform=platform, extras=extras, py_minor=minor)
+        | pinned(pyproject, build=True, platform=platform, extras=extras, py_minor=minor)
+        | (BUILD_PINS if target == "macos" else {})
     )
 
 
@@ -519,12 +540,29 @@ def stage(app: Path, cache: Path, root: Path = ROOT) -> Path:
         if out.returncode != 0:
             raise SystemExit(f"error: pip could not {what}:\n{out.stdout[-2000:]}{out.stderr[-4000:]}")
 
+    if ARCH == "x86_64":
+        parsed = parse_lock(LOCK.read_text(encoding="utf-8"))
+        build_lock = work / "build-requirements.txt"
+        with build_lock.open("w", encoding="utf-8") as f:
+            for name in ("cffi", "maturin", "pycparser", "setuptools"):
+                version, hashes = parsed[name]
+                f.write(f"{name}=={version} \\\n")
+                for index, digest in enumerate(hashes):
+                    continuation = " \\" if index < len(hashes) - 1 else ""
+                    f.write(f"    --hash=sha256:{digest}{continuation}\n")
+        pip(
+            common
+            + ["--require-hashes", "--only-binary", ":all:", "--index-url", INDEX_URL, "-r", str(build_lock)],
+            "install the pinned cryptography build tools",
+        )
+        binary_policy = ["--no-binary", "cryptography", "--no-build-isolation"]
+    else:
+        binary_policy = ["--only-binary", ":all:"]
     pip(
         common
         + [
             "--require-hashes",
-            "--only-binary",
-            ":all:",
+            *binary_policy,
             "--index-url",
             INDEX_URL,
             "--report",
@@ -532,7 +570,7 @@ def stage(app: Path, cache: Path, root: Path = ROOT) -> Path:
             "-r",
             str(LOCK),
         ],
-        "install the locked wheels",
+        "install the locked dependencies",
     )
     rows = [
         r for r in check_report(json.loads(report_path.read_text(encoding="utf-8")), pins) if r["name"] in runtime_pins

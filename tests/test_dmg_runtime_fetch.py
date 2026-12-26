@@ -43,3 +43,13 @@ def test_runtime_fetch_checks_the_hash_before_publishing_the_cache(tmp_path, mon
     assert checked and checked[0] != dest
     assert dest.read_bytes() == payload
     assert list(tmp_path.iterdir()) == [dest]
+
+
+def test_intel_dmg_uses_the_pinned_x86_runtime_and_hash_lock(monkeypatch):
+    monkeypatch.setenv("FREEFALL_DMG_ARCH", "x86_64")
+    module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "dmg_brain.py"))
+
+    assert module["RUNTIME"]["asset"].endswith("x86_64-apple-darwin-install_only_stripped.tar.gz")
+    assert module["LOCK"].name == "brain-lock-macos-intel.txt"
+    assert module["TARGETS"]["macos"][1] == "x86_64-apple-darwin"
+    assert module["target_pins"]("macos")["maturin"] == "1.14.1"

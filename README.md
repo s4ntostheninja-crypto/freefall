@@ -31,7 +31,7 @@ Freefall is a voice and screen agent for Mac, Windows and Linux (Windows and Lin
 
 ## Quickstart (Mac)
 
-1. **Install.** On Apple silicon with macOS 14+, run `curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh`. On Intel Monterey, skip that upstream installer and use the source-build steps below.
+1. **Install.** On Apple silicon with macOS 14+, run `curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh`. On Intel Monterey, download the `Freefall-Intel-Monterey-DMG` artifact from the fork's [Intel Monterey DMG workflow](https://github.com/s4ntostheninja-crypto/freefall/actions/workflows/intel-dmg.yml).
 2. **Set it up.** The Freefall window walks you through it: pick a model and paste its key (or pick **Demo**, no key), agree to what is sent and to whom, then turn on the permissions it asks for.
 3. **Use it.** Freefall lives in the menu bar, at the top right of your screen. Click its icon and type a request, or hold the talk shortcut (Control+Space by default) in any app and say it. Try "open Calculator". Press Esc twice to stop it at any time. No icon in sight (a full menu bar or the camera notch can hide it)? Open Freefall again from Applications or Spotlight and the same box opens.
 
@@ -41,7 +41,7 @@ Freefall is a voice and screen agent for Mac, Windows and Linux (Windows and Lin
 
 > **Security, official downloads:** the only official downloads are the release assets at [https://github.com/walidboulanouar/freefall/releases](https://github.com/walidboulanouar/freefall/releases), the one-line installer from [https://walidboulanouar.github.io/freefall](https://walidboulanouar.github.io/freefall/) (the `install.sh` command below) or [freefall.run](https://freefall.run), and the other install commands in this README. Other repos or sites that use the Freefall name are not maintained by us. Every release file is built in CI and comes with `SHA256SUMS` and an SBOM: check each download against the release's `SHA256SUMS` before you install it ([how](#check-a-download)). Copies of this README elsewhere may point to other files: report a look-alike repo or site in [an issue](https://github.com/walidboulanouar/freefall/issues).
 
-This fork adds a source-build path for Intel Macs running macOS 12.3 or later. The upstream DMG and one-line installer remain for macOS 14+ on Apple silicon; Windows and Linux remain in preview.
+This fork provides a separate Intel x86_64 DMG for Monterey 12.3 or later, built and self-tested on an Intel Mac runner. Get it from the latest successful [Intel Monterey DMG workflow run](https://github.com/s4ntostheninja-crypto/freefall/actions/workflows/intel-dmg.yml): open the run, then download the `Freefall-Intel-Monterey-DMG` artifact. GitHub keeps workflow artifacts for 90 days. The upstream DMG and one-line installer remain for macOS 14+ on Apple silicon; Windows and Linux remain in preview.
 
 <p>
   <a href="https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-macOS.dmg"><img src="https://img.shields.io/badge/Download-Freefall%20for%20macOS-black?style=for-the-badge&logo=apple" alt="Download Freefall for macOS (DMG)"></a>
@@ -620,7 +620,7 @@ Replace the example URL with your gateway URL; for a gateway on another host, us
 
 **Windows or Linux?** Yes, in preview. Next to the Mac app, v0.3.1 ships a Windows installer (an MSI, not signed yet) and a Linux AppImage (X11 and Wayland), on the [releases page](https://github.com/walidboulanouar/freefall/releases/latest). On both, nothing is captured or sent before you agree to the services named. Both still need more testing on real machines, so expect rough edges and please report what you find.
 
-<a id="intel-mac"></a>**Intel Mac on Monterey?** This fork supports source builds on Intel Macs with macOS 12.3 or later. Install the Command Line Tools, Python 3.11+, Rust, and OpenSSL 3 (for example, Homebrew's `openssl@3`); then build from this checkout:
+<a id="intel-mac"></a>**Intel Mac on Monterey?** Download the Intel DMG from this fork's [Intel Monterey DMG workflow](https://github.com/s4ntostheninja-crypto/freefall/actions/workflows/intel-dmg.yml). For a local source build instead, macOS 12.3 or later requires the Command Line Tools, Python 3.11+, Rust, and OpenSSL 3:
 
 ```bash
 export OPENSSL_DIR="$(brew --prefix openssl@3)"
@@ -628,7 +628,7 @@ make app
 open app/build/Freefall.app
 ```
 
-`cryptography` is built from source on Intel rather than pinning an older release with known security advisories. The upstream `Freefall-macOS.dmg` and one-line installer are still Apple-silicon/macOS-14-only; use the source build above on Monterey Intel. ScreenCaptureKit requires macOS 12.3 or later. Some features introduced by Apple in macOS 13 or 14, such as automatic launch at login or quiet-screen snapshots, are unavailable on Monterey.
+`cryptography` is built from source on Intel rather than pinning an older release with known security advisories. The upstream `Freefall-macOS.dmg` and one-line installer remain Apple-silicon/macOS-14-only. ScreenCaptureKit requires macOS 12.3 or later. Some features introduced by Apple in macOS 13 or 14, such as automatic launch at login or quiet-screen snapshots, are unavailable on Monterey.
 
 ## Roadmap
 

@@ -28,6 +28,7 @@ def make(dist: Path, names: list[str], sums: dict[str, str] | None = None) -> Pa
 
 RELEASE = [
     "Freefall-macOS.dmg",
+    "Freefall-Intel-Monterey.dmg",
     "Freefall-linux-x86_64.AppImage",
     "Freefall-windows-x64.msi",
     "freefall-sbom.spdx.json",

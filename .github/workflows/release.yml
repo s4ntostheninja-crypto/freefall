@@ -163,6 +163,44 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary.p8"
           if [ -f "$RUNNER_TEMP/signing.keychain-db" ]; then security delete-keychain "$RUNNER_TEMP/signing.keychain-db"; fi
 
+  dmg-intel:
+    name: dmg-intel
+    needs: version
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: OpenSSL 3
+        run: |
+          brew install openssl@3
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+      - name: Rust toolchain (pinned)
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Build and verify Intel Monterey DMG
+        run: scripts/build_dmg.sh --check
+        env:
+          FREEFALL_DMG_ARCH: x86_64
+          MACOSX_DEPLOYMENT_TARGET: "12.3"
+          OPENSSL_STATIC: "1"
+          RUST_TOOLCHAIN: "1.98.1"
+      - name: Release name
+        run: |
+          mkdir -p out
+          cp dist/Freefall-Intel-Monterey.dmg out/Freefall-Intel-Monterey.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-intel-dmg
+          path: out/Freefall-Intel-Monterey.dmg
+          if-no-files-found: error
+          retention-days: 7
+
   appimage:
     name: appimage
     needs: version
@@ -250,7 +288,7 @@ jobs:
 
   release:
     name: draft-release
-    needs: [version, dmg, appimage, msi]
+    needs: [version, dmg, dmg-intel, appimage, msi]
     if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

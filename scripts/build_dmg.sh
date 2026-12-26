@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build dist/Freefall.dmg: Freefall.app with its brain inside, for a Mac with
-# no Command Line Tools, no Python and no clone (macOS 14+, Apple silicon).
+# no Command Line Tools, no Python and no clone. By default this is the
+# Apple-silicon/macOS 14+ build; FREEFALL_DMG_ARCH=x86_64 builds Intel Monterey.
 #
 #   scripts/build_dmg.sh             build, sign, and notarize when credentials are set
 #   scripts/build_dmg.sh --check     then run scripts/check_dmg.sh on the result
@@ -22,7 +23,12 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${FREEFALL_DMG_WORK:-$ROOT/build/dmg}"
 DIST="${FREEFALL_DMG_DIST:-$ROOT/dist}"
-DMG="$DIST/Freefall.dmg"
+ARCH="${FREEFALL_DMG_ARCH:-arm64}"
+case "$ARCH" in
+  arm64) DMG="$DIST/Freefall.dmg"; EXPECTED_ARCH=arm64 ;;
+  x86_64) DMG="$DIST/Freefall-Intel-Monterey.dmg"; EXPECTED_ARCH=x86_64 ;;
+  *) echo "error: FREEFALL_DMG_ARCH must be arm64 or x86_64" >&2; exit 2 ;;
+esac
 CHECK=0
 for arg in "$@"; do
   case "$arg" in
@@ -37,7 +43,7 @@ fail() { printf '\nerror: %s\n' "$1" >&2; exit 1; }
 START=$(date +%s)
 
 [ "$(uname -s)" = Darwin ] || fail "the DMG is built on macOS"
-[ "$(uname -m)" = arm64 ] || fail "the bundled runtime is Apple silicon only for now; build on an Apple silicon Mac"
+[ "$(uname -m)" = "$EXPECTED_ARCH" ] || fail "the $ARCH DMG must be built on an $ARCH Mac"
 command -v swift >/dev/null 2>&1 || fail "Swift is missing on this build machine: xcode-select --install"
 
 pick_python() {

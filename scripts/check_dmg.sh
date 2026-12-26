@@ -36,6 +36,15 @@ trap 'hdiutil detach -quiet "$MNT" 2>/dev/null || hdiutil detach -quiet -force "
 APP="$MNT/Freefall.app"
 PY="$APP/Contents/Resources/brain/python/bin/python3"
 [ -x "$PY" ] || fail "no bundled brain at $PY"
+ARCH="${FREEFALL_DMG_ARCH:-arm64}"
+case "$ARCH" in
+  arm64|x86_64) ;;
+  *) fail "FREEFALL_DMG_ARCH must be arm64 or x86_64" ;;
+esac
+APP_ARCHS="$(lipo -archs "$APP/Contents/MacOS/Freefall")"
+PY_ARCHS="$(lipo -archs "$PY")"
+case " $APP_ARCHS " in *" $ARCH "*) ;; *) fail "app architectures are $APP_ARCHS, expected $ARCH" ;; esac
+case " $PY_ARCHS " in *" $ARCH "*) ;; *) fail "bundled Python architectures are $PY_ARCHS, expected $ARCH" ;; esac
 codesign --verify --strict --deep "$APP" || fail "the app's signature does not verify"
 echo "   signature ok: $(codesign -dv "$APP" 2>&1 | grep -E '^(Authority|Signature)=' | head -1)"
 echo "   runtime flags: $(codesign -dv "$APP" 2>&1 | grep -o 'flags=[^ ]*' | head -1)"
