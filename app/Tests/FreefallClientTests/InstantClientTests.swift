@@ -74,7 +74,8 @@ import Testing
             #expect(e.execute(.open(target: address), mapping: nil).error == "open_scheme_refused")
         }
         for address in ["https:///missing", "http://user@example.com", "mailto:a@example.com?attach=example",
-                        "mailto:a@example.com?subject=x%0Aheader", "https://example.com/%00"] {
+                        "mailto:a@example.com?subject=x%0Aheader", "https://example.com/%00",
+                        "https://example.com/a b", "https://example.com/<tag>"] {
             #expect(e.execute(.open(target: address), mapping: nil).error == "open_invalid_url")
         }
         #expect(opens.calls.isEmpty)

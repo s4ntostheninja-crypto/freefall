@@ -27,7 +27,7 @@ public enum OpenTarget: Equatable, Sendable {
         guard text.count <= 200, !text.contains("\\"),
               let decoded = text.removingPercentEncoding,
               decoded.rangeOfCharacter(from: .controlCharacters) == nil,
-              let url = URL(string: text, encodingInvalidCharacters: false),
+              let url = strictURL(text),
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.user == nil, parts.password == nil else { throw LinkError.invalid }
         if scheme == "mailto" {
@@ -40,6 +40,16 @@ public enum OpenTarget: Equatable, Sendable {
                   parts.port.map({ (1...65535).contains($0) }) ?? true else { throw LinkError.invalid }
         }
         return url
+    }
+
+    private static func strictURL(_ text: String) -> URL? {
+        if #available(macOS 14.0, *) {
+            return URL(string: text, encodingInvalidCharacters: false)
+        }
+        let allowed = CharacterSet(charactersIn:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~:/?#[]@!$&'()*+,;=%")
+        guard text.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return URL(string: text)
     }
 
     /// Spoken folder names -> path under the home folder ("" = home itself),
